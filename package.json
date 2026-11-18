@@ -12,13 +12,20 @@
     "test": "tsx --test src/domain/rules.test.ts"
   },
   "dependencies": {
+    "@react-native-async-storage/async-storage": "1.23.1",
+    "@supabase/supabase-js": "^2.119.1",
     "expo": "~52.0.0",
+    "expo-camera": "~16.0.18",
+    "expo-file-system": "~18.0.12",
+    "expo-linking": "~7.0.5",
+    "expo-notifications": "~0.29.14",
     "expo-status-bar": "~2.0.0",
     "react": "18.3.1",
     "react-native": "0.76.9"
   },
   "devDependencies": {
     "@types/react": "~18.3.12",
+    "supabase": "^3.2.0",
     "tsx": "^4.19.0",
     "typescript": "~5.3.3"
   }

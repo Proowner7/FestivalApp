@@ -10,6 +10,8 @@ export const GAME_TRANSITIONS: Record<GameStatus, GameStatus[]> = {
   LOBBY: ['ACTIVE'],
   ACTIVE: ['FINISHED'],
   FINISHED: [],
+  CANCELLED: [],
+  ARCHIVED: [],
 };
 
 export const CHALLENGE_TRANSITIONS: Record<ChallengeStatus, ChallengeStatus[]> = {

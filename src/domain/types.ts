@@ -1,4 +1,4 @@
-export type GameStatus = 'DRAFT' | 'LOBBY' | 'ACTIVE' | 'FINISHED';
+export type GameStatus = 'DRAFT' | 'LOBBY' | 'ACTIVE' | 'FINISHED' | 'CANCELLED' | 'ARCHIVED';
 
 export type ChallengeStatus =
   | 'AVAILABLE'

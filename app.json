@@ -5,6 +5,14 @@
     "version": "0.1.0",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
-    "platforms": ["ios", "android", "web"]
+    "platforms": ["ios", "android", "web"],
+    "ios": {
+      "infoPlist": {
+        "NSCameraUsageDescription": "Plurr uses the live camera to capture challenge proof."
+      }
+    },
+    "android": {
+      "permissions": ["android.permission.CAMERA"]
+    }
   }
 }

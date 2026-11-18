@@ -7,9 +7,30 @@ All data is mocked in local state (no backend, auth or photo storage yet).
 ```
 npm install
 npm start        # then press i / a / w
-npm run typecheck
-npm test         # domain rule tests
 ```
+
+## Check and test
+```bash
+npm run typecheck
+npm test
+```
+
+For a local Supabase stack:
+```bash
+npx supabase start
+npx supabase db reset
+npx supabase db lint --local
+npm start
+```
+
+The app runs in mock mode when `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` are absent.
+
+## Supabase setup
+1. Copy `.env.example` to `.env` and set the Expo public URL and anon key.
+2. Run `npx supabase start` (Docker required), then `npx supabase db reset`.
+3. For an existing Supabase project, apply `supabase/migrations/202611180001_create_mvp.sql`.
+
+Without Supabase environment variables, the app stays in its local mock mode. Configuring Supabase enables auth, private photo storage, RLS, server-side RPC game transitions, and live-camera submissions.
 
 ## Structure
 - `src/domain/types.ts` – entities and lifecycle enums (Game: DRAFT/LOBBY/ACTIVE/FINISHED; Challenge: AVAILABLE/ACTIVE/SUBMITTED/APPROVED/REJECTED/CANCELLED; verification NONE/VOTE, AI/HYBRID reserved)

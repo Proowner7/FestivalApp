@@ -5,6 +5,8 @@ import { canTransitionChallenge, canTransitionGame, isModeSupported, statusAfter
 test('game lifecycle', () => {
   assert.ok(canTransitionGame('DRAFT', 'LOBBY'));
   assert.ok(!canTransitionGame('FINISHED', 'ACTIVE'));
+  assert.ok(!canTransitionGame('CANCELLED', 'ACTIVE'));
+  assert.ok(!canTransitionGame('ARCHIVED', 'LOBBY'));
 });
 
 test('rejected challenges can retry, vote or cancel', () => {

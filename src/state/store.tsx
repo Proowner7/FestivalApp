@@ -6,7 +6,7 @@ import { initialState } from '../services/gameService';
 export type Action =
   | { type: 'LOGIN'; displayName: string; email: string }
   | { type: 'FINISH_ONBOARDING' }
-  | { type: 'CREATE_GAME'; name: string; verificationMode: VerificationMode }
+  | { type: 'CREATE_GAME'; name: string; verificationMode: VerificationMode; gameId?: string }
   | { type: 'START_GAME' }
   | { type: 'FINISH_GAME' }
   | { type: 'ACCEPT_CHALLENGE'; challengeId: string }
@@ -50,7 +50,7 @@ export function reducer(state: AppState, action: Action): AppState {
       const participants = [me, ...bots];
       return {
         ...state,
-        game: { id: 'g1', name: action.name, status: 'LOBBY', verificationMode: action.verificationMode, hostId: state.user.id },
+        game: { id: action.gameId ?? 'g1', name: action.name, status: 'LOBBY', verificationMode: action.verificationMode, hostId: state.user.id },
         participants,
         challenges: initialState.challenges,
         submissions: [],
