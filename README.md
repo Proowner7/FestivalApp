@@ -1,7 +1,7 @@
 # Plurr (FestivalApp)
 
 Expo + React Native + TypeScript prototype of Plurr: festival photo challenges with friends.
-All data is mocked in local state (no backend, auth or photo storage yet).
+It supports a local mock mode and a Supabase-backed multiplayer mode.
 
 ## Windows setup
 
@@ -25,9 +25,12 @@ npm run typecheck
 npm test
 ```
 
+The SQL checks in `supabase/tests/` are intended for an isolated test database after applying the migrations. The concurrency check uses `dblink` and commits temporary fixtures; do not run it against production.
+
 ## Local Supabase on Windows
 
 Install and start Docker Desktop before running the local Supabase stack.
+Run `npx supabase init` once if `supabase/config.toml` is not present.
 
 ```powershell
 npx supabase start
@@ -47,14 +50,17 @@ The app runs in mock mode when `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPAB
    ```
 
 2. Set the Expo public URL and anon key in `.env`.
-3. For a local Supabase instance, make sure Docker Desktop is running, then run `npx supabase start` and `npx supabase db reset` from the repository folder.
-4. For an existing Supabase project, apply `supabase/migrations/202611180001_create_mvp.sql`.
+3. For a local Supabase instance, make sure Docker Desktop is running, run `npx supabase init` if `supabase/config.toml` is absent, then run `npx supabase start` and `npx supabase db reset` from the repository folder.
+4. For an existing Supabase project, apply all migrations in `supabase/migrations` in order.
 
-Without Supabase environment variables, the app stays in its local mock mode. Configuring Supabase enables auth, private photo storage, RLS, server-side RPC game transitions, and live-camera submissions.
+Without Supabase environment variables, the app stays in local mock mode; its simulated players and votes are not shared or persisted. Configuring Supabase uses real accounts, game participants, live-camera submissions and server-side game transitions. If email confirmation is enabled, confirm the registration email before signing in.
+Set both environment variables, or leave both unset for mock mode.
+
+Create a game and share its invite code with friends so they can join the lobby. A VOTE game needs at least three players and two matching votes from other participants to resolve a submission; NONE games need at least two players. When a vote is deadlocked, its submitter can request a new vote. Rejected challenges can be retried, revoted or cancelled. Use refresh in the app to see other players' changes.
 
 ## Structure
 
 - `src/domain/types.ts` – entities and lifecycle enums (Game: DRAFT/LOBBY/ACTIVE/FINISHED; Challenge: AVAILABLE/ACTIVE/SUBMITTED/APPROVED/REJECTED/CANCELLED; verification NONE/VOTE, AI/HYBRID reserved)
 - `src/domain/rules.ts` – transitions and blueprint rules (live capture only, one active game per user, retry/vote/cancel after rejection)
-- `src/state/store.tsx` – reducer + context; `src/services/` – placeholders to swap for Supabase and expo-camera
+- `src/state/store.tsx` – mock reducer and session-backed context; `src/services/` – Supabase and photo-storage services
 - `src/screens/` – Login, Onboarding, Home, Game setup, Lobby, Challenges, Detail, Camera, Verification, Leaderboard, Profile, My photos

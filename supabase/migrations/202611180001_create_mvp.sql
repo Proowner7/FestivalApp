@@ -336,18 +336,18 @@ create or replace function create_game(
 declare
   v_game_id uuid;
 begin
-  if auth.uid() is null then raise exception 'Authentication required'; end;
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
   if exists (
     select 1 from game_players gp
     join games g on g.id = gp.game_id
     where gp.user_id = auth.uid()
       and gp.left_at is null
       and g.status in ('LOBBY', 'ACTIVE')
-  ) then raise exception 'User already has an active game'; end;
+  ) then raise exception 'User already has an active game'; end if;
 
   if p_verification_mode in ('AI', 'HYBRID') then
     raise exception 'Verification mode not implemented';
-  end;
+  end if;
 
   insert into games (
     name, type, status, host_id, verification_mode, duration_seconds,
@@ -386,14 +386,14 @@ returns uuid language plpgsql security definer set search_path = public as $$
 declare
   v_game_id uuid;
 begin
-  if auth.uid() is null then raise exception 'Authentication required'; end;
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
 
   select id into v_game_id
   from games
   where invite_code = upper(p_invite_code)
     and status = 'LOBBY';
 
-  if v_game_id is null then raise exception 'Lobby not found'; end;
+  if v_game_id is null then raise exception 'Lobby not found'; end if;
 
   if exists (
     select 1 from game_players gp
@@ -402,11 +402,11 @@ begin
       and gp.left_at is null
       and g.status in ('LOBBY', 'ACTIVE')
       and gp.game_id <> v_game_id
-  ) then raise exception 'User already has an active game'; end;
+  ) then raise exception 'User already has an active game'; end if;
 
   if (select count(*) from game_players where game_id = v_game_id and left_at is null) >= 8 then
     raise exception 'Game lobby is full';
-  end;
+  end if;
 
   insert into game_players (game_id, user_id, role)
   values (v_game_id, auth.uid(), 'PLAYER')
@@ -422,11 +422,11 @@ begin
   if not exists (
     select 1 from games
     where id = p_game_id and host_id = auth.uid() and status = 'LOBBY'
-  ) then raise exception 'Only the host can start this lobby'; end;
+  ) then raise exception 'Only the host can start this lobby'; end if;
 
   if (select count(*) from game_players where game_id = p_game_id and left_at is null) < 2 then
     raise exception 'At least two players are required';
-  end;
+  end if;
 
   update games
   set status = 'ACTIVE', started_at = now(), updated_at = now()
@@ -456,7 +456,7 @@ begin
     join game_players gp on gp.game_id = g.id
     where g.id = v_game_id and g.status = 'ACTIVE'
       and gp.user_id = auth.uid() and gp.left_at is null
-  ) then raise exception 'Challenge unavailable'; end;
+  ) then raise exception 'Challenge unavailable'; end if;
 
   insert into player_challenge_states (game_id, game_challenge_id, user_id, status)
   values (v_game_id, p_game_challenge_id, auth.uid(), 'ACTIVE')
@@ -491,7 +491,7 @@ begin
     and game_challenge_id = p_game_challenge_id
     and user_id = auth.uid();
 
-  if v_state is distinct from 'ACTIVE' then raise exception 'Challenge is not active'; end;
+  if v_state is distinct from 'ACTIVE' then raise exception 'Challenge is not active'; end if;
 
   insert into photos (owner_id, game_id, storage_path, visibility, source, captured_at)
   values (auth.uid(), v_game_id, p_storage_path, 'GAME', 'LIVE_CAPTURE', p_captured_at)
@@ -516,7 +516,7 @@ begin
 
   if v_mode = 'NONE' then
     perform approve_submission(v_submission_id);
-  end;
+  end if;
 
   return v_submission_id;
 end;
@@ -531,7 +531,7 @@ begin
   select * into v_submission from submissions where id = p_submission_id for update;
   select * into v_challenge from game_challenges where id = v_submission.game_challenge_id;
 
-  if v_submission.status <> 'SUBMITTED' then return; end;
+  if v_submission.status <> 'SUBMITTED' then return; end if;
 
   update submissions
   set status = 'APPROVED', resolved_at = now()
@@ -579,9 +579,9 @@ begin
     and status = 'SUBMITTED'
   for update;
 
-  if v_submission.id is null then raise exception 'Submission is not open for voting'; end;
-  if v_submission.user_id = auth.uid() then raise exception 'Submitter cannot vote'; end;
-  if not is_game_member(v_submission.game_id) then raise exception 'Only game members can vote'; end;
+  if v_submission.id is null then raise exception 'Submission is not open for voting'; end if;
+  if v_submission.user_id = auth.uid() then raise exception 'Submitter cannot vote'; end if;
+  if not is_game_member(v_submission.game_id) then raise exception 'Only game members can vote'; end if;
 
   insert into votes (submission_id, game_id, voter_id, approve)
   values (p_submission_id, v_submission.game_id, auth.uid(), p_approve);
@@ -607,7 +607,7 @@ begin
       and user_id = v_submission.user_id;
     insert into verification_events (submission_id, event_type, from_status, to_status, actor_id)
     values (p_submission_id, 'REJECTED', 'SUBMITTED', 'REJECTED', auth.uid());
-  end;
+  end if;
 end;
 $$;
 
@@ -617,7 +617,7 @@ begin
   if not exists (
     select 1 from games
     where id = p_game_id and host_id = auth.uid() and status = 'ACTIVE'
-  ) then raise exception 'Only the host can finish this game'; end;
+  ) then raise exception 'Only the host can finish this game'; end if;
 
   update games
   set status = 'FINISHED', finished_at = now(), updated_at = now()

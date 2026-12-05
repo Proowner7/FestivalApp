@@ -30,6 +30,7 @@ export interface Game {
   status: GameStatus;
   verificationMode: VerificationMode;
   hostId: string;
+  inviteCode?: string;
 }
 
 export interface Challenge {
@@ -46,10 +47,14 @@ export interface Submission {
   challengeId: string;
   userId: string;
   source: 'LIVE_CAPTURE';
-  photoUri: string; // mock placeholder until real storage exists
+  photoUri: string;
   capturedAt: string;
   votesApprove: number;
   votesReject: number;
+  status: 'SUBMITTED' | 'APPROVED' | 'REJECTED' | 'DEADLOCKED' | 'CANCELLED';
+  hasVoted: boolean;
+  deadlocked: boolean;
+  displayName: string;
 }
 
 export interface LeaderboardEntry {

@@ -1,10 +1,21 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, TextInputProps, View } from 'react-native';
 import { colors } from '../theme';
 import { useNav } from '../navigation';
+import { useStore } from '../state/store';
+import { isSupabaseConfigured } from '../services/supabase';
 
 export function Screen({ title, children, showBack = true }: { title: string; children: React.ReactNode; showBack?: boolean }) {
   const { back, stack } = useNav();
+  const { state, loading, refresh, error } = useStore();
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshError, setRefreshError] = useState('');
+  const refreshingRef = useRef(false);
+  useEffect(() => {
+    if (isSupabaseConfigured && state.user && !loading) {
+      void refresh().catch(() => undefined);
+    }
+  }, [state.user?.id, loading, refresh]);
   return (
     <View style={s.screen}>
       <View style={s.header}>
@@ -14,7 +25,24 @@ export function Screen({ title, children, showBack = true }: { title: string; ch
         <Text style={s.brand}>PLURR</Text>
       </View>
       <Text style={s.title}>{title}</Text>
-      <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>{children}</ScrollView>
+      <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
+        {isSupabaseConfigured && (
+          <>
+            <Button kind="ghost" label={refreshing ? 'Refreshing…' : 'Refresh'} disabled={refreshing} onPress={async () => {
+              if (refreshingRef.current) return;
+              refreshingRef.current = true;
+              setRefreshing(true);
+              setRefreshError('');
+              try { await refresh(); } catch (e) {
+                setRefreshError(e && typeof e === 'object' && 'message' in e && typeof e.message === 'string'
+                  ? e.message : 'Refresh failed. Please try again.');
+              } finally { refreshingRef.current = false; setRefreshing(false); }
+            }} />
+            {(refreshError || error) ? <T.muted>{refreshError || error}</T.muted> : null}
+          </>
+        )}
+        {children}
+      </ScrollView>
     </View>
   );
 }
