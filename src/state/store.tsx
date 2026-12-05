@@ -1,9 +1,12 @@
-import React, { createContext, useContext, useReducer } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useReducer, useRef, useState } from 'react';
 import type { AppState, Challenge, ChallengeStatus, VerificationMode } from '../domain/types';
 import { canTransitionChallenge, canTransitionGame, isModeSupported, statusAfterSubmit } from '../domain/rules';
-import { initialState } from '../services/gameService';
+import { gameService, initialState } from '../services/gameService';
+import { isSupabaseConfigured, supabase, supabaseConfigurationError } from '../services/supabase';
 
 export type Action =
+  | { type: 'REPLACE_STATE'; state: AppState }
+  | { type: 'LOGOUT' }
   | { type: 'LOGIN'; displayName: string; email: string }
   | { type: 'FINISH_ONBOARDING' }
   | { type: 'CREATE_GAME'; name: string; verificationMode: VerificationMode; gameId?: string }
@@ -34,6 +37,10 @@ function award(state: AppState, challengeId: string): AppState['leaderboard'] {
 
 export function reducer(state: AppState, action: Action): AppState {
   switch (action.type) {
+    case 'REPLACE_STATE':
+      return action.state;
+    case 'LOGOUT':
+      return initialState;
     case 'LOGIN':
       return { ...state, user: { id: 'me', displayName: action.displayName, email: action.email, onboarded: false } };
     case 'FINISH_ONBOARDING':
@@ -81,7 +88,7 @@ export function reducer(state: AppState, action: Action): AppState {
         ...next,
         submissions: [
           ...state.submissions.filter((s) => s.challengeId !== ch.id),
-          { id: 's' + Date.now(), challengeId: ch.id, userId: state.user.id, source: 'LIVE_CAPTURE', photoUri: action.photoUri, capturedAt: action.capturedAt, votesApprove: 0, votesReject: 0 },
+          { id: 's' + Date.now(), challengeId: ch.id, userId: state.user.id, source: 'LIVE_CAPTURE', photoUri: action.photoUri, capturedAt: action.capturedAt, votesApprove: 0, votesReject: 0, status: target === 'APPROVED' ? 'APPROVED' : 'SUBMITTED', hasVoted: false, deadlocked: false, displayName: state.user.displayName },
         ],
         ...(target === 'APPROVED'
           ? { challenges: setStatus(next, ch.id, 'APPROVED'), leaderboard: award(state, ch.id) }
@@ -98,10 +105,10 @@ export function reducer(state: AppState, action: Action): AppState {
       );
       const sub = submissions.find((s) => s.challengeId === ch.id)!;
       if (sub.votesApprove >= VOTES_NEEDED) {
-        const approved = { ...state, submissions };
+        const approved = { ...state, submissions: submissions.map((s) => s.id === sub.id ? { ...s, status: 'APPROVED' as const } : s) };
         return { ...approved, challenges: setStatus(state, ch.id, 'APPROVED'), leaderboard: award(state, ch.id) };
       }
-      if (sub.votesReject >= VOTES_NEEDED) return { ...state, submissions, challenges: setStatus(state, ch.id, 'REJECTED') };
+      if (sub.votesReject >= VOTES_NEEDED) return { ...state, submissions: submissions.map((s) => s.id === sub.id ? { ...s, status: 'REJECTED' as const } : s), challenges: setStatus(state, ch.id, 'REJECTED') };
       return { ...state, submissions };
     }
     case 'REVOTE_CHALLENGE':
@@ -109,7 +116,7 @@ export function reducer(state: AppState, action: Action): AppState {
         ...state,
         challenges: setStatus(state, action.challengeId, 'SUBMITTED'),
         submissions: state.submissions.map((s) =>
-          s.challengeId === action.challengeId ? { ...s, votesApprove: 0, votesReject: 0 } : s,
+          s.challengeId === action.challengeId ? { ...s, votesApprove: 0, votesReject: 0, status: 'SUBMITTED' } : s,
         ),
       };
     default:
@@ -117,11 +124,61 @@ export function reducer(state: AppState, action: Action): AppState {
   }
 }
 
-const Ctx = createContext<{ state: AppState; dispatch: React.Dispatch<Action> } | null>(null);
+const Ctx = createContext<{ state: AppState; dispatch: React.Dispatch<Action>; refresh: () => Promise<void>; loading: boolean; error: string | null } | null>(null);
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [state, dispatch] = useReducer(reducer, initialState);
-  return <Ctx.Provider value={{ state, dispatch }}>{children}</Ctx.Provider>;
+  const [loading, setLoading] = useState(isSupabaseConfigured);
+  const [error, setError] = useState<string | null>(supabaseConfigurationError);
+  const request = useRef(0);
+  const sessionUserId = useRef<string | null>(null);
+  const refresh = useCallback(async () => {
+    if (!supabase) return;
+    const current = ++request.current;
+    try {
+      const { data, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      const next = data.session
+        ? await gameService.loadInitialState(data.session.user.id, data.session.user.email ?? '')
+        : { ...initialState, challenges: [] };
+      if (current === request.current) {
+        sessionUserId.current = data.session?.user.id ?? null;
+        dispatch({ type: 'REPLACE_STATE', state: next });
+        setError(null);
+      }
+    } catch (refreshError) {
+      if (current === request.current) setError(refreshError instanceof Error ? refreshError.message : 'Could not load game data');
+      throw refreshError;
+    } finally {
+      if (current === request.current) setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!supabase) return;
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!session) {
+        request.current++;
+        sessionUserId.current = null;
+        dispatch({ type: 'REPLACE_STATE', state: { ...initialState, challenges: [] } });
+        setError(null);
+        setLoading(false);
+        return;
+      }
+      if (sessionUserId.current !== session.user.id) {
+        request.current++;
+        sessionUserId.current = session.user.id;
+        dispatch({ type: 'REPLACE_STATE', state: { ...initialState, challenges: [] } });
+        setLoading(true);
+      }
+      // Supabase auth callbacks must not await other Supabase calls.
+      setTimeout(() => { void refresh().catch(() => undefined); }, 0);
+    });
+    void refresh().catch(() => undefined);
+    return () => { request.current++; subscription.unsubscribe(); };
+  }, [refresh]);
+
+  return <Ctx.Provider value={{ state, dispatch, refresh, loading, error }}>{children}</Ctx.Provider>;
 }
 
 export function useStore() {

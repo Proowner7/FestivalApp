@@ -5,6 +5,7 @@ export type Route =
   | { name: 'Onboarding' }
   | { name: 'Home' }
   | { name: 'GameSetup' }
+  | { name: 'JoinGame' }
   | { name: 'Lobby' }
   | { name: 'Challenges' }
   | { name: 'ChallengeDetail'; challengeId: string }
